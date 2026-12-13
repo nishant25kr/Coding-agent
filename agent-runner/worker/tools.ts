@@ -42,6 +42,3 @@ export const bashExecute = async (command: string, cwd: string) => {
     }
 }
 
-export function ExecuteWeatherTool(location: string) {
-    return 32;
-}

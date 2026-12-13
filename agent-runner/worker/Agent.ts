@@ -3,7 +3,7 @@ import { GoogleGenAI, type GoogleGenAIInteraction } from "@google/genai";
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bashExecute, ExecuteWeatherTool, tools } from "./tools";
+import { bashExecute, tools } from "./tools";
 import { Sandbox } from 'e2b'
 import { readDirectoryFiles, SYSTEM_PROMPT } from "./config";
 
@@ -36,7 +36,7 @@ export class Agent {
     private projectId: string
     public message: any[]
     private destroy: any
-    private sandbox: Sandbox ;
+    private sandbox: Sandbox;
     private pendingMessages: any[]
     private url: string = "";
     private repo;
@@ -44,11 +44,11 @@ export class Agent {
     constructor(projectId: string, destroy: any) {
 
         this.projectId = projectId,
-        this.message = [],
-        this.destroy = destroy,
-        this.pendingMessages = [],
-        this.repo = buildDir(projectId)
-        
+            this.message = [],
+            this.destroy = destroy,
+            this.pendingMessages = [],
+            this.repo = buildDir(projectId)
+
     }
 
     async initContext() {
@@ -61,19 +61,6 @@ export class Agent {
 
         this.message = messages
 
-        const project = await prisma.project.findUnique({
-            where: {
-                id: this.projectId
-            }
-        })
-
-        const sandbox = await Sandbox.connect(project?.activeSandboxId!);
-        this.sandbox = sandbox
-        const host = this.sandbox.getHost(3000)
-        const url = `https://${host}`
-        console.log("init")
-        this.url = url
-        return this.url
     }
 
     getUrl() {
@@ -84,12 +71,11 @@ export class Agent {
         console.log("message", this.message)
         const projectInstruction = `${SYSTEM_PROMPT}
 
-## Current project
-- The project is already created in this working folder: ${this.repo}
-- Use paths relative to this folder.
-- Do not create or change files outside this folder.
-- The React template and every new project file belong in this folder.`
-
+        ## Current project
+        - check if project is already created in ${this.repo}, if not created create a new react app
+        - Use paths relative to this folder.
+        - Do not create or change files outside this folder.
+        - The React template and every new project file belong in this folder.`
         while (1) {
             const input = this.message.map((entry) => {
                 if (typeof entry === "string") {
@@ -113,48 +99,48 @@ export class Agent {
                 return entry;
             });
 
-            const interaction:GoogleGenAIInteraction = await ai.interactions.create({
-            model: "gemini-3.6-flash",
-            input,
-            system_instruction: projectInstruction,
-            tools: tools
-        });
+            const interaction: GoogleGenAIInteraction = await ai.interactions.create({
+                model: "gemini-3.6-flash",
+                input,
+                system_instruction: projectInstruction,
+                tools: tools
+            });
 
-        if (interaction.output_text) {
-            console.log(interaction.output_text)
-        }
-
-        this.message.push(...interaction.steps)
-
-        const steps = interaction.steps ?? []
-        const fcStep = steps.filter(s => s.type === "function_call");
-
-        if (fcStep.length == 0) {
             if (interaction.output_text) {
-                process.stdout.write(interaction.output_text);
-            }
-            break;
-        }
-
-        for (const step of fcStep as any[]) {
-            let result = [];
-            //git it access to bash terminal.
-            console.log("steps",step)
-            if (step.name == "bash"){
-                const res = await bashExecute(step.arguments.command,this.repo)
-                result.push(res)
-            }
-            else {
-                result.push({ error: `Unknown tool: ${step.name}` })
+                console.log(interaction.output_text)
             }
 
-            this.message.push({
-                type: 'function_result',
-                name: step.name,
-                call_id: step.id,
-                result: [{ type: 'text', text: JSON.stringify(result) }]
-            })
-        }
+            this.message.push(...interaction.steps)
+
+            const steps = interaction.steps ?? []
+            const fcStep = steps.filter(s => s.type === "function_call");
+
+            if (fcStep.length == 0) {
+                if (interaction.output_text) {
+                    process.stdout.write(interaction.output_text);
+                }
+                break;
+            }
+
+            for (const step of fcStep as any[]) {
+                let result = [];
+
+                console.log("steps", step)
+                if (step.name == "bash") {
+                    const res = await bashExecute(step.arguments.command, this.repo)
+                    result.push(res)
+                }
+                else {
+                    result.push({ error: `Unknown tool: ${step.name}` })
+                }
+
+                this.message.push({
+                    type: 'function_result',
+                    name: step.name,
+                    call_id: step.id,
+                    result: [{ type: 'text', text: JSON.stringify(result) }]
+                })
+            }
 
         }
 
@@ -229,31 +215,29 @@ export class Agent {
         // const path = process.cwd().concat('/React-TodoList');
         // console.log("path", path)
 
+        const project = await prisma.project.findUnique({
+            where: {
+                id: this.projectId
+            }
+        })
+
+        const sandbox = await Sandbox.connect(project?.activeSandboxId!);
+        this.sandbox = sandbox
+        const host = this.sandbox.getHost(3000)
+        this.url = `https://${host}`
+
+        console.log("url:", this.url);
 
         const files = readDirectoryFiles(this.repo);
         await this.sandbox.files.write(files);
 
-        await this.sandbox.commands.run("npm i", {
-            timeoutMs: 300000,
-            cwd: "/home/user/app",
-        });
+        await this.sandbox.commands.run('npm i');
 
-        const build = await this.sandbox.commands.run("npm run build", {
-            timeoutMs: 300000,
-            cwd: "/home/user/app",
-        });
-
-        if (build.exitCode !== 0) {
-            throw new Error(build.stderr || "The generated React app failed to compile")
-        }
-
-        await this.sandbox.commands.run("HOST=0.0.0.0 PORT=3000 BROWSER=none npm start", {
+        await this.sandbox.commands.run('npm start', {
             background: true,
-            cwd: "/home/user/app",
-            onStdout: (data) => console.log(data),
-            onStderr: (data) => console.error(data),
+            timeoutMs: 0,
         });
-
+        console.log("com3mand run success")
         this.destroy(this.url)
 
     }

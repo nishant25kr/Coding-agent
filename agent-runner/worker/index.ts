@@ -15,11 +15,11 @@ app.post('/message/push', async (req, res) => {
     const { projectId, prompt } = req.body;
 
     let agent = m.get(projectId)
-    let url;
     try {
         if (!agent) {
             agent = new Agent(projectId, async (data: string) => {
                 m.delete(projectId);
+                console.log(data)
                 await prisma.project.update({
                     where: {
                         id: projectId
@@ -36,7 +36,7 @@ app.post('/message/push', async (req, res) => {
 
             })
 
-            url = await agent.initContext()
+            await agent.initContext()
             agent.message.push(prompt)
 
             agent.agentLoop()

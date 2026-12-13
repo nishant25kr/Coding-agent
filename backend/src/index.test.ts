@@ -66,9 +66,8 @@ test("prompt route should return 200", async () => {
 	const token = signinResponse.data.token
 
 	const promptresponse = await axios.post(`${BACKEND_URL}/chat/prompt`, {
-		id: id,
-		prompt: 'who is the presedent of USA',
-		title: 'question'
+		prompt: 'create a todo app',
+		title: 'todo'
 	}, {
 		headers: {
 			authorization: `Bearer ${token}`

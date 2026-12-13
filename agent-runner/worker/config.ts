@@ -71,8 +71,7 @@ export const SYSTEM_PROMPT = `You are an expert frontend engineer inside an auto
 ## Tools
 - list_files, read_file, write_file: inspect and edit project files.
 - install_package: install an npm dependency.
-- start_dev_server: starts the dev server, waits until compilation finishes, and returns either
-  { status: "running", url } or { status: "error", output }.
+.
 
   ## Project environment
 -Create new React App project at cwd.

@@ -33,8 +33,10 @@ export const prompt = async (req: Request, res: Response) => {
             }
 
             const sandbox = await Sandbox.create(E2B_TEMPLATE_ID, {
-                apiKey: E2B_API_KEY
-            });
+                apiKey: E2B_API_KEY,
+                timeoutMs: 30 * 60 * 1000 
+            },);
+
             await prisma.project.update({
                 where: {
                     id: projectDb.id
