@@ -39,8 +39,8 @@ app.post('/message/push', async (req, res) => {
             await agent.initContext()
             agent.message.push(prompt)
 
-            agent.agentLoop()
             m.set(projectId, agent)
+            await agent.agentLoop()
 
         } else {
             agent.message.push(prompt)

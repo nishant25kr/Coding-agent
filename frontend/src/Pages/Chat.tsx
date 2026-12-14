@@ -32,7 +32,8 @@ export const Chat = () => {
         if (!prompt) return
 
         setError("")
-        setStatus("Building")
+        setUrl("")
+        setStatus("Preparing")
         try {
             const token = localStorage.getItem("token")
             const response = await axios.post<ChatResponse>(
@@ -42,7 +43,7 @@ export const Chat = () => {
             )
             const nextUrl = response.data.data?.url
             if (nextUrl) setUrl(nextUrl)
-            setStatus(nextUrl ? "Preview ready" : "Agent started")
+            setStatus(nextUrl ? "Preview ready" : "Preparing")
         } catch (requestError) {
             setStatus("Stopped")
             if (axios.isAxiosError<{ message?: string }>(requestError)) {
@@ -70,7 +71,7 @@ export const Chat = () => {
                     Lovable
                 </Link>
                 <div className="flex items-center gap-2 text-[12.5px] text-[#71717a]">
-                    <span className={`size-2 rounded-full ${status === "Building" ? "bg-violet-500" : "bg-emerald-500"}`} />
+                    <span className={`size-2 rounded-full ${status === "Preparing" ? "bg-violet-500" : "bg-emerald-500"}`} />
                     {status}
                 </div>
             </header>
@@ -106,7 +107,7 @@ export const Chat = () => {
                                 placeholder="Describe a change..."
                                 className="min-h-[52px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-5 outline-none placeholder:text-[#a1a1aa]"
                             />
-                            <button type="submit" disabled={!description.trim() || status === "Building"}
+                            <button type="submit" disabled={!description.trim() || status === "Preparing"}
                                 aria-label="Send prompt"
                                 className="gbtn flex size-10 shrink-0 items-center justify-center rounded-[9px] text-white disabled:opacity-40">
                                 <svg viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]" aria-hidden="true">
@@ -128,9 +129,9 @@ export const Chat = () => {
                                         <path d="M12 3.5 14.4 9.6 20.5 12l-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4L12 3.5Z" fill="currentColor" />
                                     </svg>
                                 </div>
-                                <p className="mt-4 text-[14px] font-semibold">{status === "Building" ? "Building the page" : "Your preview will appear here"}</p>
+                                <p className="mt-4 text-[14px] font-semibold">{status === "Preparing" ? "App is preparing" : "Your preview will appear here"}</p>
                                 <p className="mt-1 max-w-[280px] text-[12.5px] leading-5 text-[#71717a]">
-                                    {status === "Building" ? "The agent is turning your prompt into a working React page." : "Add a prompt and start building."}
+                                    {status === "Preparing" ? "The app will appear here after the agent finishes building." : "Add a prompt and start building."}
                                 </p>
                             </div>
                         )}
