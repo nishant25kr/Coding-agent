@@ -24,6 +24,7 @@ model User{
   id            String          @id @default(uuid())
   username      String          @unique      
   password      String
+  projects      Project[]
 }
 
 model Project {
@@ -31,6 +32,8 @@ model Project {
   title         String
   initialPrompt String
   messages      Message[]
+  ownerId       String
+  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   activeSandboxId    String?
   aliveAgentNodeId   String?
   createdAt     DateTime        @default(now())

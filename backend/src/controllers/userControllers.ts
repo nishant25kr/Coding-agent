@@ -166,3 +166,64 @@ export const GoogleSignIn = async(req: Request, res: Response) => {
     }
 }
 
+export const GetDetails = async(req:Request,res:Response) => {
+    try {
+        const userId = (req as any).user.id
+
+        const user = await prisma.user.findUnique({
+            where:{
+                id: userId
+            },
+            select: {
+                id: true,
+                username: true,
+                projects: true
+            }
+        })
+
+        if (!user) {
+            return res.status(404).json({ message: "User not found" })
+        }
+
+        return res.status(200).json({ user })
+    } catch (error) {
+        console.error("Failed to get user details", error)
+        return res.status(500).json({ message: "Failed to get user details" })
+    }
+}
+
+export const GetMessages = async (req: Request, res: Response) => {
+    try {
+        const userId = (req as any).user.id
+        const projectId = req.params.projectId
+
+        if (typeof projectId !== "string" || !projectId) {
+            return res.status(400).json({ message: "Project ID is required" })
+        }
+
+        const project = await prisma.project.findFirst({
+            where: {
+                id: projectId,
+                ownerId: userId
+            }
+        })
+
+        if (!project) {
+            return res.status(404).json({ message: "Project not found" })
+        }
+
+        const messages = await prisma.message.findMany({
+            where: {
+                projectId: project.id
+            },
+            orderBy: {
+                timestamp: "asc"
+            }
+        })
+
+        return res.status(200).json({ messages })
+    } catch (error) {
+        console.error("Failed to get project messages", error)
+        return res.status(500).json({ message: "Failed to get project messages" })
+    }
+}

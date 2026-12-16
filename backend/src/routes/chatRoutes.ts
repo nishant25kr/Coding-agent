@@ -4,4 +4,4 @@ import { middleware } from "../middleware";
 
 export const chatRoute = Router()
 
-chatRoute.post('/prompt', prompt)
+chatRoute.post('/prompt', middleware, prompt)

@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { BACKEND_URL } from "../config"
+import { SideBar } from "../Components/SideBar"
+
+type Project = {
+    id: string
+    title: string
+}
 
 type ChatResponse = {
     data?: {
@@ -11,6 +17,14 @@ type ChatResponse = {
 
     },
     projectId: string
+}
+
+type ChatMessage = {
+    id: string
+    role: "user" | "assistant"
+    type: "user" | "assistant" | "tool_request" | "tool_response" | "thinking"
+    contents: unknown
+    timestamp: string
 }
 
 export const Chat = () => {
@@ -25,7 +39,9 @@ export const Chat = () => {
     const started = useRef(false)
     const [projectId, setProjectId] = useState<string>('')
     const { id } = useParams()
-
+    const [projects, setProjects] = useState<Project[]>([])
+    const [messages, setMessages] = useState<ChatMessage[]>([])
+    
     useEffect(() => {
         const token = localStorage.getItem("token")
         if (!token) navigate("/signin")
@@ -42,20 +58,37 @@ export const Chat = () => {
         setStatus("Preparing")
         try {
             const token = localStorage.getItem("token")
+            setMessages(prev => [...prev, {
+                id: `pending-${Date.now()}`,
+                role: "user",
+                type: "user",
+                contents: prompt,
+                timestamp: new Date().toISOString()
+            }])
+            setDescription("")
             const response = await axios.post<ChatResponse>(
                 `${BACKEND_URL}/chat/prompt`,
-                { id: projectId ? projectId : null, prompt },
+                { id: id ?? (projectId || null), prompt },
                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
             )
             console.log("res", response.data)
 
-            if (!projectId) {
+            if (!id && !projectId) {
                 navigate(`/chat/${response.data.projectId}`)
             }
 
             const nextUrl = response.data.data?.url
             if (nextUrl) setUrl(nextUrl)
             setStatus(nextUrl ? "Preview ready" : "Preparing")
+            if (response.data.data?.message) {
+                setMessages(prev => [...prev, {
+                    id: `response-${Date.now()}`,
+                    role: "assistant",
+                    type: "assistant",
+                    contents: response.data.data?.message,
+                    timestamp: new Date().toISOString()
+                }])
+            }
         } catch (requestError) {
             setStatus("Stopped")
             if (axios.isAxiosError<{ message?: string }>(requestError)) {
@@ -74,7 +107,35 @@ export const Chat = () => {
         if (id) {
             setProjectId(id)
         }
-    }, [])
+        (async () => {
+            try {
+                const token = localStorage.getItem("token")
+                const projectResponse = await axios.get<{ user: { projects: Project[] } }>(
+                    `${BACKEND_URL}/user/details`,
+                    { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+                )
+                setProjects(projectResponse.data.user.projects)
+
+                if (!id) return
+
+                const messageResponse = await axios.get<{ messages: ChatMessage[] }>(
+                    `${BACKEND_URL}/user/projects/${id}/messages`,
+                    { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+                )
+                setMessages(messageResponse.data.messages)
+            } catch (error) {
+                console.error("Failed to load projects", error)
+            }
+        })()
+    }, [id])
+
+    const messageText = (message: ChatMessage) => {
+        if (typeof message.contents === "string") return message.contents
+        if (message.contents && typeof message.contents === "object" && "text" in message.contents) {
+            return String((message.contents as { text?: unknown }).text ?? "")
+        }
+        return JSON.stringify(message.contents)
+    }
 
     return (
         <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden bg-[#f7f7f8] text-[#111114]">
@@ -91,50 +152,64 @@ export const Chat = () => {
                 </div>
             </header>
 
-            <div className="grid min-h-0 flex-1 md:grid-cols-[300px_minmax(0,1fr)]">
-                <aside className="flex min-h-0 flex-col border-b border-[#ededf0] bg-white md:border-b-0 md:border-r">
-                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                        <p className="text-[12px] font-medium text-[#71717a]">Conversation</p>
-                        {description ? (
-                            <div className="mt-3 rounded-[11px] bg-[#f4f4f5] px-3 py-3 text-[13px] leading-5 text-[#3f3f46]">
-                                {description}
-                            </div>
-                        ) : (
-                            <p className="mt-4 text-[13px] leading-5 text-[#a1a1aa]">Describe a page to begin.</p>
-                        )}
-                        {error && <p role="alert" className="mt-3 text-[12.5px] leading-5 text-red-600">{error}</p>}
-                    </div>
-
-                    <form onSubmit={handleSubmit} className="border-t border-[#ededf0] p-3">
-                        <div className="chat-composer flex items-end gap-1 rounded-[12px] bg-white p-1.5">
-                            <label htmlFor="chat-prompt" className="sr-only">Describe the website</label>
-                            <textarea
-                                id="chat-prompt"
-                                value={description}
-                                onChange={(event) => setDescription(event.target.value)}
-                                onKeyDown={(event) => {
-                                    if (event.key === "Enter" && !event.shiftKey) {
-                                        event.preventDefault()
-                                        event.currentTarget.form?.requestSubmit()
-                                    }
-                                }}
-                                rows={2}
-                                placeholder="Describe a change..."
-                                className="min-h-[52px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-5 outline-none placeholder:text-[#a1a1aa]"
-                            />
-                            <button type="submit" disabled={!description.trim() || status === "Preparing"}
-                                aria-label="Send prompt"
-                                className="gbtn flex size-10 shrink-0 items-center justify-center rounded-[9px] text-white disabled:opacity-40">
-                                <svg viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]" aria-hidden="true">
-                                    <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                            </button>
+            <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(220px,42%)_minmax(0,1fr)] md:grid-cols-[520px_minmax(0,1fr)] md:grid-rows-1">
+                <aside className="flex min-h-0 border-b border-[#ededf0] bg-white md:border-b-0 md:border-r">
+                    <SideBar projects={projects}  />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                            <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#71717a]">Conversation</p>
+                            {messages.length === 0 && !description ? (
+                                <p className="mt-4 text-[13px] leading-5 text-[#a1a1aa]">Describe a page to begin.</p>
+                            ) : (
+                                <div className="mt-3 space-y-2">
+                                    {messages.map((message) => (
+                                        <div
+                                            key={message.id}
+                                            className={`max-w-[88%] rounded-[11px] px-3 py-2.5 text-[13px] leading-5 ${
+                                                message.role === "user"
+                                                    ? "ml-auto bg-[#18181b] text-white"
+                                                    : "mr-auto bg-[#f4f4f5] text-[#3f3f46]"
+                                            }`}
+                                        >
+                                            {messageText(message)}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            {error && <p role="alert" className="mt-3 text-[12.5px] leading-5 text-red-600">{error}</p>}
                         </div>
-                    </form>
+
+                        <form onSubmit={handleSubmit} className="border-t border-[#ededf0] p-3">
+                            <div className="chat-composer flex items-end gap-1 rounded-[12px] bg-white p-1.5">
+                                <label htmlFor="chat-prompt" className="sr-only">Describe the website</label>
+                                <textarea
+                                    id="chat-prompt"
+                                    value={description}
+                                    onChange={(event) => setDescription(event.target.value)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter" && !event.shiftKey) {
+                                            event.preventDefault()
+                                            event.currentTarget.form?.requestSubmit()
+                                        }
+                                    }}
+                                    rows={2}
+                                    placeholder="Describe a change..."
+                                    className="min-h-[52px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-5 outline-none placeholder:text-[#a1a1aa]"
+                                />
+                                <button type="submit" disabled={!description.trim() || status === "Preparing"}
+                                    aria-label="Send prompt"
+                                    className="gbtn flex size-10 shrink-0 items-center justify-center rounded-[9px] text-white disabled:opacity-40">
+                                    <svg viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]" aria-hidden="true">
+                                        <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </aside>
 
-                <section className="min-h-0 bg-[#ececef] p-3 md:p-5" aria-label="Website preview">
-                    <div className="preview-shell h-full overflow-hidden rounded-[12px] bg-white">
+                <section className="min-h-0 bg-[#ececef] p-2 sm:p-3 md:p-5" aria-label="Website preview">
+                    <div className="preview-shell h-full overflow-hidden rounded-[10px] bg-white md:rounded-[12px]">
                         {url ? (
                             <iframe title="Generated website preview" src={url} className="h-full w-full border-0" />
                         ) : (

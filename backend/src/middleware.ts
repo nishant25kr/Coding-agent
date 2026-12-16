@@ -17,7 +17,8 @@ export const middleware = (req:Request,res: Response,next: NextFunction) => {
         (req as any).user = user;
 
         next()
-    } catch (error) {
+    } catch (error:any) {
+        console.log(error.message)
         return res.status(411).json({
             message:"Unauthorized"
         })       

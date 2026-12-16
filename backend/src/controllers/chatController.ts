@@ -7,12 +7,14 @@ import { Sandbox } from "e2b";
 export const prompt = async (req: Request, res: Response) => {
     console.log(req.body)
     let projectDb;
+    const userId = (req as any).user.id
 
     try {
         if(req.body.id){
             projectDb = await prisma.project.findFirst({
                 where: {
-                    id: req.body.id
+                    id: req.body.id,
+                    ownerId: userId
                 }
             })
         }
@@ -22,10 +24,20 @@ export const prompt = async (req: Request, res: Response) => {
                 data: {
                     initialPrompt: req.body.prompt,
                     title: req.body.prompt,
+                    ownerId: userId,
                 }
             })
 
         }
+
+        await prisma.message.create({
+            data: {
+                projectId: projectDb.id,
+                role: "user",
+                type: "user",
+                contents: req.body.prompt,
+            }
+        })
 
         if (!projectDb.activeSandboxId) {
             if (!E2B_API_KEY) {
@@ -53,6 +65,18 @@ export const prompt = async (req: Request, res: Response) => {
         });
 
         console.log("response", orchestratorResponse.data)
+
+        const assistantMessage = orchestratorResponse.data.message
+        if (typeof assistantMessage === "string" && assistantMessage.trim()) {
+            await prisma.message.create({
+                data: {
+                    projectId: projectDb.id,
+                    role: "assistant",
+                    type: "assistant",
+                    contents: assistantMessage,
+                }
+            })
+        }
         
         return res.status(200).json({
             message:"Success",
