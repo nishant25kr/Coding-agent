@@ -13,7 +13,7 @@ function App(){
         <Route path="/" element={<Home/>} />
         <Route path="/signin" element={<SignIn/>} />
         <Route path="/signup" element={<SignUp/>} />
-        <Route path="/chat" element={<Chat/>} />
+        <Route path="/chat/:id" element={<Chat/>} />
         <Route path="/:projectId" element={<Chat/>} />
 
       </Routes>

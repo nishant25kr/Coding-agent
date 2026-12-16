@@ -13,19 +13,12 @@ function buildDir(projectId: string) {
     const workerDir = path.dirname(fileURLToPath(import.meta.url))
     const projectsDir = path.join(workerDir, "projects")
     const projectDir = path.join(projectsDir, projectId)
-    const templateDir = path.join(workerDir, "React-TodoList")
 
     mkdirSync(projectsDir, { recursive: true })
 
     if (!existsSync(projectDir)) {
         mkdirSync(projectDir, { recursive: true })
 
-        if (existsSync(templateDir)) {
-            cpSync(templateDir, projectDir, { recursive: true })
-            console.log(`Created project folder: ${projectDir}`)
-        } else {
-            throw new Error(`React project template not found at ${templateDir}`)
-        }
     }
 
     return projectDir
@@ -76,71 +69,83 @@ export class Agent {
         - Use paths relative to this folder.
         - Do not create or change files outside this folder.
         - The React template and every new project file belong in this folder.`
+        
         while (1) {
-            const input = this.message.map((entry) => {
-                if (typeof entry === "string") {
-                    return {
-                        type: "user_input" as const,
-                        content: [{ type: "text" as const, text: entry }]
-                    };
-                }
 
-                if (entry && typeof entry === "object" && "contents" in entry) {
-                    const text = typeof entry.contents === "string"
-                        ? entry.contents
-                        : JSON.stringify(entry.contents);
+            // const input = this.message.map((entry) => {
+            //     if (typeof entry === "string") {
+            //         return {
+            //             type: "user_input" as const,
+            //             content: [{ type: "text" as const, text: entry }]
+            //         };
+            //     }
 
-                    return {
-                        type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
-                        content: [{ type: "text" as const, text }]
-                    };
-                }
+            //     if (entry && typeof entry === "object" && "contents" in entry) {
+            //         const text = typeof entry.contents === "string"
+            //             ? entry.contents
+            //             : JSON.stringify(entry.contents);
 
-                return entry;
-            });
+            //         return {
+            //             type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
+            //             content: [{ type: "text" as const, text }]
+            //         };
+            //     }
 
-            const interaction: GoogleGenAIInteraction = await ai.interactions.create({
-                model: "gemini-3.6-flash",
-                input,
-                system_instruction: projectInstruction,
-                tools: tools
-            });
+            //     return entry;
+            // });
 
-            if (interaction.output_text) {
-                console.log(interaction.output_text)
-            }
+            // const interaction: GoogleGenAIInteraction = await ai.interactions.create({
+            //     model: "gemini-3.6-flash",
+            //     input,
+            //     system_instruction: projectInstruction,
+            //     tools: tools
+            // });
 
-            this.message.push(...interaction.steps)
+            // if (interaction.output_text) {
+            //     console.log(interaction.output_text)
+            // }
 
-            const steps = interaction.steps ?? []
-            const fcStep = steps.filter(s => s.type === "function_call");
+            // this.message.push(...interaction.steps)
 
-            if (fcStep.length == 0) {
-                if (interaction.output_text) {
-                    process.stdout.write(interaction.output_text);
-                }
-                break;
-            }
+            // const steps = interaction.steps ?? []
+            // const fcStep = steps.filter(s => s.type === "function_call");
 
-            for (const step of fcStep as any[]) {
-                let result = [];
+            // if (fcStep.length == 0) {
+            //     if (interaction.output_text) {
+            //         process.stdout.write(interaction.output_text);
+            //     }
+            //     break;
+            // }
 
-                console.log("steps", step)
-                if (step.name == "bash") {
-                    const res = await bashExecute(step.arguments.command, this.repo)
-                    result.push(res)
-                }
-                else {
-                    result.push({ error: `Unknown tool: ${step.name}` })
-                }
+            // for (const step of fcStep as any[]) {
+            //     let result = [];
 
-                this.message.push({
-                    type: 'function_result',
-                    name: step.name,
-                    call_id: step.id,
-                    result: [{ type: 'text', text: JSON.stringify(result) }]
-                })
-            }
+            //     console.log("steps", step)
+            //     if (step.name == "bash") {
+            //         const res = await bashExecute(step.arguments.command, this.repo)
+            //         result.push(res)
+            //     }
+            //     else {
+            //         result.push({ error: `Unknown tool: ${step.name}` })
+            //     }
+
+            //     this.message.push({
+            //         type: 'function_result',
+            //         name: step.name,
+            //         call_id: step.id,
+            //         result: [{ type: 'text', text: JSON.stringify(result) }]
+            //     })
+            // }
+
+            console.log("starting timeout")
+            const res = new Promise(async (resolve) => {
+                setTimeout(() => {
+                    console.log("after 5 sec")
+                    resolve("done")
+                }, 5000);
+            })
+            // console.log(res)
+            break;
 
         }
 
@@ -215,31 +220,35 @@ export class Agent {
         // const path = process.cwd().concat('/React-TodoList');
         // console.log("path", path)
 
-        const project = await prisma.project.findUnique({
-            where: {
-                id: this.projectId
-            }
-        })
+        try {
+            const project = await prisma.project.findUnique({
+                where: {
+                    id: this.projectId
+                }
+            })
 
-        const sandbox = await Sandbox.connect(project?.activeSandboxId!);
-        this.sandbox = sandbox
-        const host = this.sandbox.getHost(3000)
-        this.url = `https://${host}`
+            const sandbox = await Sandbox.connect(project?.activeSandboxId!);
+            this.sandbox = sandbox
+            const host = this.sandbox.getHost(3000)
+            this.url = `https://${host}`
 
-        console.log("url:", this.url);
+            console.log("url:", this.url);
 
-        const files = readDirectoryFiles(this.repo);
-        await this.sandbox.files.write(files);
+            const files = readDirectoryFiles(this.repo);
+            await this.sandbox.files.write(files);
 
-        await this.sandbox.commands.run('npm i');
+            await this.sandbox.commands.run('npm i');
 
-        await this.sandbox.commands.run('npm start', {
-            background: true,
-            timeoutMs: 0,
-        });
+            await this.sandbox.commands.run('npm start', {
+                background: true,
+                timeoutMs: 0,
+            });
+        } catch (error: any) {
+            console.log('error', error.message)
+        }
+
         console.log("com3mand run success")
         this.destroy(this.url)
 
     }
-
 }

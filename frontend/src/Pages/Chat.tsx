@@ -1,17 +1,20 @@
 import axios from "axios"
 import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
-import { Link, useLocation, useNavigate } from "react-router"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { BACKEND_URL } from "../config"
 
 type ChatResponse = {
     data?: {
         url?: string
         message?: string
-    }
+
+    },
+    projectId: string
 }
 
 export const Chat = () => {
+
     const location = useLocation()
     const navigate = useNavigate()
     const initialPrompt = (location.state as { prompt?: string } | null)?.prompt ?? ""
@@ -20,6 +23,8 @@ export const Chat = () => {
     const [status, setStatus] = useState(initialPrompt ? "Ready" : "Waiting")
     const [error, setError] = useState("")
     const started = useRef(false)
+    const [projectId, setProjectId] = useState<string>('')
+    const { id } = useParams()
 
     useEffect(() => {
         const token = localStorage.getItem("token")
@@ -27,6 +32,7 @@ export const Chat = () => {
     }, [navigate])
 
     const handleSubmit = async (event?: FormEvent) => {
+        console.log("hello there")
         event?.preventDefault()
         const prompt = description.trim()
         if (!prompt) return
@@ -38,9 +44,15 @@ export const Chat = () => {
             const token = localStorage.getItem("token")
             const response = await axios.post<ChatResponse>(
                 `${BACKEND_URL}/chat/prompt`,
-                { id: null, prompt },
+                { id: projectId ? projectId : null, prompt },
                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
             )
+            console.log("res", response.data)
+
+            if (!projectId) {
+                navigate(`/chat/${response.data.projectId}`)
+            }
+
             const nextUrl = response.data.data?.url
             if (nextUrl) setUrl(nextUrl)
             setStatus(nextUrl ? "Preview ready" : "Preparing")
@@ -58,6 +70,9 @@ export const Chat = () => {
         if (initialPrompt && !started.current) {
             started.current = true
             void handleSubmit()
+        }
+        if (id) {
+            setProjectId(id)
         }
     }, [])
 

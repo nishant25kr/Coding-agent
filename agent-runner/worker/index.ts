@@ -17,9 +17,8 @@ app.post('/message/push', async (req, res) => {
     let agent = m.get(projectId)
     try {
         if (!agent) {
-            agent = new Agent(projectId, async (data: string) => {
+            agent = new Agent(projectId, async (url: string) => {
                 m.delete(projectId);
-                console.log(data)
                 await prisma.project.update({
                     where: {
                         id: projectId
@@ -31,7 +30,7 @@ app.post('/message/push', async (req, res) => {
 
                 return res.status(200).json({
                     message: 'Agent loop started',
-                    url: data
+                    url: url
                 })
 
             })

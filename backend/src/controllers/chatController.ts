@@ -10,7 +10,6 @@ export const prompt = async (req: Request, res: Response) => {
 
     try {
         if(req.body.id){
-
             projectDb = await prisma.project.findFirst({
                 where: {
                     id: req.body.id
@@ -27,6 +26,7 @@ export const prompt = async (req: Request, res: Response) => {
             })
 
         }
+
         if (!projectDb.activeSandboxId) {
             if (!E2B_API_KEY) {
                 throw new Error("E2B_API_KEY must be set in the backend environment");
@@ -56,8 +56,10 @@ export const prompt = async (req: Request, res: Response) => {
         
         return res.status(200).json({
             message:"Success",
-            data: orchestratorResponse.data
+            data: orchestratorResponse.data,
+            projectId:projectDb.id
         })
+        
     } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
         console.log(message)
