@@ -41,7 +41,11 @@ export const Chat = () => {
     const { id } = useParams()
     const [projects, setProjects] = useState<Project[]>([])
     const [messages, setMessages] = useState<ChatMessage[]>([])
-    
+
+    function clearMessage (){
+        setMessages([])
+    }
+
     useEffect(() => {
         const token = localStorage.getItem("token")
         if (!token) navigate("/signin")
@@ -154,7 +158,7 @@ export const Chat = () => {
 
             <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(220px,42%)_minmax(0,1fr)] md:grid-cols-[520px_minmax(0,1fr)] md:grid-rows-1">
                 <aside className="flex min-h-0 border-b border-[#ededf0] bg-white md:border-b-0 md:border-r">
-                    <SideBar projects={projects}  />
+                    <SideBar projects={projects} clearMessage={clearMessage as unknown as void} />
                     <div className="flex min-w-0 flex-1 flex-col">
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
                             <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#71717a]">Conversation</p>
@@ -165,11 +169,10 @@ export const Chat = () => {
                                     {messages.map((message) => (
                                         <div
                                             key={message.id}
-                                            className={`max-w-[88%] rounded-[11px] px-3 py-2.5 text-[13px] leading-5 ${
-                                                message.role === "user"
+                                            className={`max-w-[88%] rounded-[11px] px-3 py-2.5 text-[13px] leading-5 ${message.role === "user"
                                                     ? "ml-auto bg-[#18181b] text-white"
                                                     : "mr-auto bg-[#f4f4f5] text-[#3f3f46]"
-                                            }`}
+                                                }`}
                                         >
                                             {messageText(message)}
                                         </div>

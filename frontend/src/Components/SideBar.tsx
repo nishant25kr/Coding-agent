@@ -7,9 +7,12 @@ type Project = {
 
 type SideBarProps = {
     projects: Project[]
+    clearMessage: any
 }
 
-export const SideBar = ({ projects }: SideBarProps) => {
+
+
+export const SideBar = ({ projects,clearMessage }: SideBarProps) => {
     // const { projectId } = useParams<{ projectId: string }>()
 
     return (
@@ -17,7 +20,8 @@ export const SideBar = ({ projects }: SideBarProps) => {
             <div className="flex h-12 items-center justify-between px-3">
                 <p className="text-[12px] font-semibold text-[#52525b]">Projects</p>
                 <Link
-                    to="/"
+                    to={`/chat`}
+                    onClick={()=> clearMessage()}
                     aria-label="Create a project"
                     className="flex size-7 items-center justify-center rounded-[8px] text-[#71717a] transition-colors hover:bg-[#ededf0] hover:text-[#18181b]"
                 >

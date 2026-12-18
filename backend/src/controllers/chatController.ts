@@ -84,9 +84,9 @@ export const prompt = async (req: Request, res: Response) => {
             projectId:projectDb.id
         })
         
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.log(message)
+    } catch (error: any) {
+        // const message = error instanceof Error ? error.message : String(error);
+        console.log("message",error)
         res.status(500).json({ message: "Failed to process prompt" })
     }
 }

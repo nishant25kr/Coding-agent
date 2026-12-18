@@ -193,6 +193,7 @@ export const GetDetails = async(req:Request,res:Response) => {
 }
 
 export const GetMessages = async (req: Request, res: Response) => {
+    console.log("hello there")
     try {
         const userId = (req as any).user.id
         const projectId = req.params.projectId
