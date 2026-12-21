@@ -13,8 +13,7 @@ export const prompt = async (req: Request, res: Response) => {
         if(req.body.id){
             projectDb = await prisma.project.findFirst({
                 where: {
-                    id: req.body.id,
-                    ownerId: userId
+                    id: req.body.id
                 }
             })
         }
@@ -28,17 +27,19 @@ export const prompt = async (req: Request, res: Response) => {
                 }
             })
 
+        }   
+
+        if(req.body.prompt){
+            await prisma.message.create({
+                data: {
+                    projectId: projectDb.id,
+                    role: "user",
+                    type: "user",
+                    contents: req.body.prompt,
+                }
+            })
         }
-
-        await prisma.message.create({
-            data: {
-                projectId: projectDb.id,
-                role: "user",
-                type: "user",
-                contents: req.body.prompt,
-            }
-        })
-
+            
         if (!projectDb.activeSandboxId) {
             if (!E2B_API_KEY) {
                 throw new Error("E2B_API_KEY must be set in the backend environment");
@@ -47,8 +48,8 @@ export const prompt = async (req: Request, res: Response) => {
             const sandbox = await Sandbox.create(E2B_TEMPLATE_ID, {
                 apiKey: E2B_API_KEY,
                 timeoutMs: 30 * 60 * 1000 
-            },);
-
+            });
+            console.log('creating sb')
             await prisma.project.update({
                 where: {
                     id: projectDb.id
@@ -61,7 +62,7 @@ export const prompt = async (req: Request, res: Response) => {
 
         const orchestratorResponse = await axios.post(`${ORCHESTRATOR_URL}/message/push`, {
             projectId: projectDb.id,
-            prompt: req.body.prompt
+            prompt: req.body.prompt ? req.body.prompt : undefined
         });
 
         console.log("response", orchestratorResponse.data)

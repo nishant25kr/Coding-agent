@@ -42,13 +42,15 @@ export const Chat = () => {
     const [projects, setProjects] = useState<Project[]>([])
     const [messages, setMessages] = useState<ChatMessage[]>([])
 
-    function clearMessage (){
+    function clearMessage() {
         setMessages([])
     }
 
     useEffect(() => {
-        const token = localStorage.getItem("token")
-        if (!token) navigate("/signin")
+            console.log("checking token")
+            const token = localStorage.getItem("token")
+            if (!token) navigate("/signin")
+
     }, [navigate])
 
     const handleSubmit = async (event?: FormEvent) => {
@@ -104,6 +106,8 @@ export const Chat = () => {
     }
 
     useEffect(() => {
+
+        console.log("inside the useeffect", id)
         if (initialPrompt && !started.current) {
             started.current = true
             void handleSubmit()
@@ -127,6 +131,16 @@ export const Chat = () => {
                     { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
                 )
                 setMessages(messageResponse.data.messages)
+
+                const response = await axios.post<ChatResponse>(
+                    `${BACKEND_URL}/chat/prompt`,
+                    { id: id ?? (projectId || null), prompt: null },
+                    { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+                )
+                const nextUrl = response.data.data?.url
+
+                setUrl(nextUrl!)
+
             } catch (error) {
                 console.error("Failed to load projects", error)
             }
@@ -158,7 +172,10 @@ export const Chat = () => {
 
             <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(220px,42%)_minmax(0,1fr)] md:grid-cols-[520px_minmax(0,1fr)] md:grid-rows-1">
                 <aside className="flex min-h-0 border-b border-[#ededf0] bg-white md:border-b-0 md:border-r">
-                    <SideBar projects={projects} clearMessage={clearMessage as unknown as void} />
+                    <SideBar
+                        projects={projects}
+                        clearMessage={clearMessage as unknown as void}
+                    />
                     <div className="flex min-w-0 flex-1 flex-col">
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
                             <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#71717a]">Conversation</p>
@@ -170,8 +187,8 @@ export const Chat = () => {
                                         <div
                                             key={message.id}
                                             className={`max-w-[88%] rounded-[11px] px-3 py-2.5 text-[13px] leading-5 ${message.role === "user"
-                                                    ? "ml-auto bg-[#18181b] text-white"
-                                                    : "mr-auto bg-[#f4f4f5] text-[#3f3f46]"
+                                                ? "ml-auto bg-[#18181b] text-white"
+                                                : "mr-auto bg-[#f4f4f5] text-[#3f3f46]"
                                                 }`}
                                         >
                                             {messageText(message)}

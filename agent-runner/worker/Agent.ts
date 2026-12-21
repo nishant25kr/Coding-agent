@@ -37,10 +37,10 @@ export class Agent {
     constructor(projectId: string, destroy: any) {
 
         this.projectId = projectId,
-            this.message = [],
-            this.destroy = destroy,
-            this.pendingMessages = [],
-            this.repo = buildDir(projectId)
+        this.message = [],
+        this.destroy = destroy,
+        this.pendingMessages = [],
+        this.repo = buildDir(projectId)
 
     }
 
@@ -226,7 +226,7 @@ export class Agent {
                     id: this.projectId
                 }
             })
-
+            console.log("Project",project)
             const sandbox = await Sandbox.connect(project?.activeSandboxId!);
             this.sandbox = sandbox
             const host = this.sandbox.getHost(3000)
@@ -248,6 +248,13 @@ export class Agent {
         }
 
         console.log("com3mand run success")
+        await prisma.project.update({
+            where:{
+                id:this.projectId
+            },data:{
+                activeSandboxId: null
+            }
+        })
         this.destroy(this.url)
 
     }

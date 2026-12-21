@@ -9,14 +9,15 @@ app.use(express.json())
 app.listen(3001)
 
 app.post('/message/push', async (req, res) => {
-    console.log(req.body)
+    console.log('inside orc',req.body)
     const parsedData = QueueInputSchema.safeParse(req.body)
-
+    console.log(parsedData.error?.message)
     if (!parsedData.success) {
         return res.status(411).json({
             message: "Validation failed"
         })
     }
+
 
     let response;
 
@@ -54,9 +55,9 @@ app.post('/message/push', async (req, res) => {
 
             const nodes = await prisma.workerNode.findMany({ orderBy: { cpu: 'asc' } })
             console.log("NODES",nodes)
-            const assignedNode = nodes[0] ?? await prisma.workerNode.create({
+            const assignedNode = await prisma.workerNode.create({
                 data: {
-                    ip: "192.168.1.16",
+                    ip: "192.168.1.2",
                     cpu: 80,
                     ram: 80
                 }
@@ -72,7 +73,7 @@ app.post('/message/push', async (req, res) => {
                 }
             })
 
-            console.log("inside else")
+            console.log("insidee else")
             response = await axios.post(`http://${assignedNode.ip}:8080/message/push`, {
                 projectId: parsedData.data.projectId,
                 prompt: parsedData.data.prompt
@@ -91,7 +92,7 @@ app.post('/message/push', async (req, res) => {
         })
 
     } catch (error: any) {
-        console.log("error", error.message)
+        console.log("error orc", error.message)
 
     }
 
