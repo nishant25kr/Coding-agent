@@ -72,80 +72,70 @@ export class Agent {
         
         while (1) {
 
-            // const input = this.message.map((entry) => {
-            //     if (typeof entry === "string") {
-            //         return {
-            //             type: "user_input" as const,
-            //             content: [{ type: "text" as const, text: entry }]
-            //         };
-            //     }
+            const input = this.message.map((entry) => {
+                if (typeof entry === "string") {
+                    return {
+                        type: "user_input" as const,
+                        content: [{ type: "text" as const, text: entry }]
+                    };
+                }
 
-            //     if (entry && typeof entry === "object" && "contents" in entry) {
-            //         const text = typeof entry.contents === "string"
-            //             ? entry.contents
-            //             : JSON.stringify(entry.contents);
+                if (entry && typeof entry === "object" && "contents" in entry) {
+                    const text = typeof entry.contents === "string"
+                        ? entry.contents
+                        : JSON.stringify(entry.contents);
 
-            //         return {
-            //             type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
-            //             content: [{ type: "text" as const, text }]
-            //         };
-            //     }
+                    return {
+                        type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
+                        content: [{ type: "text" as const, text }]
+                    };
+                }
 
-            //     return entry;
-            // });
+                return entry;
+            });
+            console.log("input",input)
+            const interaction: GoogleGenAIInteraction = await ai.interactions.create({
+                model: "gemini-3.6-flash",
+                input,
+                system_instruction: projectInstruction,
+                tools: tools
+            });
 
-            // const interaction: GoogleGenAIInteraction = await ai.interactions.create({
-            //     model: "gemini-3.6-flash",
-            //     input,
-            //     system_instruction: projectInstruction,
-            //     tools: tools
-            // });
+            if (interaction.output_text) {
+                console.log(interaction.output_text)
+            }
 
-            // if (interaction.output_text) {
-            //     console.log(interaction.output_text)
-            // }
+            this.message.push(...interaction.steps)
 
-            // this.message.push(...interaction.steps)
+            const steps = interaction.steps ?? []
+            const fcStep = steps.filter(s => s.type === "function_call");
 
-            // const steps = interaction.steps ?? []
-            // const fcStep = steps.filter(s => s.type === "function_call");
+            if (fcStep.length == 0) {
+                if (interaction.output_text) {
+                    process.stdout.write(interaction.output_text);
+                }
+                break;
+            }
 
-            // if (fcStep.length == 0) {
-            //     if (interaction.output_text) {
-            //         process.stdout.write(interaction.output_text);
-            //     }
-            //     break;
-            // }
+            for (const step of fcStep as any[]) {
+                let result = [];
 
-            // for (const step of fcStep as any[]) {
-            //     let result = [];
+                console.log("steps", step)
+                if (step.name == "bash") {
+                    const res = await bashExecute(step.arguments.command, this.repo)
+                    result.push(res)
+                }
+                else {
+                    result.push({ error: `Unknown tool: ${step.name}` })
+                }
 
-            //     console.log("steps", step)
-            //     if (step.name == "bash") {
-            //         const res = await bashExecute(step.arguments.command, this.repo)
-            //         result.push(res)
-            //     }
-            //     else {
-            //         result.push({ error: `Unknown tool: ${step.name}` })
-            //     }
-
-            //     this.message.push({
-            //         type: 'function_result',
-            //         name: step.name,
-            //         call_id: step.id,
-            //         result: [{ type: 'text', text: JSON.stringify(result) }]
-            //     })
-            // }
-
-            console.log("starting timeout")
-            const res = new Promise(async (resolve) => {
-                setTimeout(() => {
-                    console.log("after 5 sec")
-                    resolve("done")
-                }, 5000);
-            })
-            // console.log(res)
-            break;
+                this.message.push({
+                    type: 'function_result',
+                    name: step.name,
+                    call_id: step.id,
+                    result: [{ type: 'text', text: JSON.stringify(result) }]
+                })
+            }
 
         }
 

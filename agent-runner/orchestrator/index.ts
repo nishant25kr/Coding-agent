@@ -11,7 +11,7 @@ app.listen(3001)
 app.post('/message/push', async (req, res) => {
     console.log('inside orc',req.body)
     const parsedData = QueueInputSchema.safeParse(req.body)
-    console.log(parsedData.error?.message)
+
     if (!parsedData.success) {
         return res.status(411).json({
             message: "Validation failed"
@@ -42,12 +42,13 @@ app.post('/message/push', async (req, res) => {
                     id: parsedData.data.projectId
                 }
             })
+            console.log("node insdie",node)
 
             if (!node) {
                 throw new Error("Node not found")
             }
 
-            response = await axios.post(`${node.ip}/message/push`, {
+            response = await axios.post(`192.168.1.8/message/push`, {
                 projectId: parsedData.data.projectId,
                 prompt: parsedData.data.prompt
             })
@@ -55,13 +56,14 @@ app.post('/message/push', async (req, res) => {
 
             const nodes = await prisma.workerNode.findMany({ orderBy: { cpu: 'asc' } })
             console.log("NODES",nodes)
-            const assignedNode = await prisma.workerNode.create({
-                data: {
-                    ip: "192.168.1.2",
-                    cpu: 80,
-                    ram: 80
-                }
-            })
+            const assignedNode = "192.168.1.8"
+            // nodes[1] ? nodes[1] : await prisma.workerNode.create({
+            //     data: {
+            //         ip: "192.168.1.2",
+            //         cpu: 80,
+            //         ram: 80
+            //     }
+            // })
 
             console.log("inside else")
             await prisma.project.update({
@@ -69,12 +71,13 @@ app.post('/message/push', async (req, res) => {
                     id: parsedData.data.projectId
                 },
                 data: {
-                    aliveAgentNodeId: assignedNode.id
+                    aliveAgentNodeId: assignedNode
                 }
             })
 
             console.log("insidee else")
-            response = await axios.post(`http://${assignedNode.ip}:8080/message/push`, {
+            // response = await axios.post(`http://${assignedNode.ip}:8080/message/push`, {
+            response = await axios.post(`http://192.168.1.8:8080/message/push`, {
                 projectId: parsedData.data.projectId,
                 prompt: parsedData.data.prompt
             })

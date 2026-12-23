@@ -47,10 +47,9 @@ export const Chat = () => {
     }
 
     useEffect(() => {
-            console.log("checking token")
-            const token = localStorage.getItem("token")
-            if (!token) navigate("/signin")
-
+        console.log("checking token")
+        const token = localStorage.getItem("token")
+        if (!token) navigate("/signin")
     }, [navigate])
 
     const handleSubmit = async (event?: FormEvent) => {
