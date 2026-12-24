@@ -1,4 +1,6 @@
+import axios from "axios"
 import { Link } from "react-router"
+import { BACKEND_URL } from "../config"
 
 type Project = {
     id: string
@@ -8,11 +10,13 @@ type Project = {
 type SideBarProps = {
     projects: Project[]
     clearMessage: any
+    handleDelete: any
+    handleFetchProjectDetails: any
 }
 
 
 
-export const SideBar = ({ projects,clearMessage }: SideBarProps) => {
+export const SideBar = ({ projects, clearMessage, handleDelete, handleFetchProjectDetails }: SideBarProps) => {
     // const { projectId } = useParams<{ projectId: string }>()
 
     return (
@@ -21,7 +25,7 @@ export const SideBar = ({ projects,clearMessage }: SideBarProps) => {
                 <p className="text-[12px] font-semibold text-[#52525b]">Projects</p>
                 <Link
                     to={`/chat`}
-                    onClick={()=> clearMessage()}
+                    onClick={() => clearMessage()}
                     aria-label="Create a project"
                     className="flex size-7 items-center justify-center rounded-[8px] text-[#71717a] transition-colors hover:bg-[#ededf0] hover:text-[#18181b]"
                 >
@@ -32,13 +36,21 @@ export const SideBar = ({ projects,clearMessage }: SideBarProps) => {
             </div>
             <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-3">
                 {projects?.map((project) => (
-                    <Link
-                        key={project.id}
-                        to={`/chat/${project.id}`}
-                        className={`block truncate rounded-[8px] px-2.5 py-2 text-[12.5px] transition-colors `}
-                    >
-                        {project.title || "Untitled project"}
-                    </Link>
+                    <div className="flex justify-between">
+
+                        <Link
+                            key={project.id}
+                            to={`/chat/${project.id}`}
+                            onClick={()=> handleFetchProjectDetails(project.id)}
+                            className={`block truncate rounded-[8px] px-2.5 py-2 text-[12.5px] transition-colors `}
+                        >
+                            {project.title || "Untitled project"}
+                        </Link>
+                        <button
+                            className="rounded-[8px] px-1 py-1 bg-[#18181b] text-white"
+                            onClick={() => handleDelete(project.id)}
+                        >Del</button>
+                    </div>
                 ))}
             </nav>
         </aside>

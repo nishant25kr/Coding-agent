@@ -18,7 +18,6 @@ app.post('/message/push', async (req, res) => {
         })
     }
 
-
     let response;
 
     try {
@@ -44,11 +43,11 @@ app.post('/message/push', async (req, res) => {
             })
             console.log("node insdie",node)
 
-            if (!node) {
-                throw new Error("Node not found")
-            }
+            // if (!node) {
+            //     throw new Error("Node not found")
+            // }
 
-            response = await axios.post(`192.168.1.8/message/push`, {
+            response = await axios.post(`http://192.168.1.8:8080/message/push`, {
                 projectId: parsedData.data.projectId,
                 prompt: parsedData.data.prompt
             })

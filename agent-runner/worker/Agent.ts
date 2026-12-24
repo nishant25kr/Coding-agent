@@ -18,9 +18,8 @@ function buildDir(projectId: string) {
 
     if (!existsSync(projectDir)) {
         mkdirSync(projectDir, { recursive: true })
-
     }
-
+    console.log(projectDir)
     return projectDir
 }
 
@@ -35,25 +34,20 @@ export class Agent {
     private repo;
 
     constructor(projectId: string, destroy: any) {
-
         this.projectId = projectId,
         this.message = [],
         this.destroy = destroy,
         this.pendingMessages = [],
         this.repo = buildDir(projectId)
-
     }
 
     async initContext() {
-
         const messages = await prisma.message.findMany({
             where: {
                 projectId: this.projectId
             }
         })
-
         this.message = messages
-
     }
 
     getUrl() {
@@ -61,15 +55,13 @@ export class Agent {
     }
 
     async agentLoop() {
-        console.log("message", this.message)
         const projectInstruction = `${SYSTEM_PROMPT}
-
         ## Current project
-        - check if project is already created in ${this.repo}, if not created create a new react app
-        - Use paths relative to this folder.
-        - Do not create or change files outside this folder.
-        - The React template and every new project file belong in this folder.`
-        
+        - Build or modify only a React frontend in ${this.repo}. If no project exists, create it in this folder.
+        - Use paths relative to this folder. Do not create or change files outside this folder.
+        - Ensure package.json has a start script that runs the app on port 3000 and binds to 0.0.0.0.
+        - Do not run npm i or npm start. After generation, the worker copies the project into the E2B sandbox, runs npm i, and starts it with npm start.`
+
         while (1) {
 
             const input = this.message.map((entry) => {
@@ -93,7 +85,7 @@ export class Agent {
 
                 return entry;
             });
-            console.log("input",input)
+            console.log("input", input)
             const interaction: GoogleGenAIInteraction = await ai.interactions.create({
                 model: "gemini-3.6-flash",
                 input,
@@ -136,79 +128,79 @@ export class Agent {
                     result: [{ type: 'text', text: JSON.stringify(result) }]
                 })
             }
+            break;
 
         }
 
-        // while (this.pendingMessages.length != 0) {
-        //     this.message.push(this.pendingMessages.pop)
-        //     while (1) {
-        //     const input = this.message.map((entry) => {
-        //         if (typeof entry === "string") {
-        //             return {
-        //                 type: "user_input" as const,
-        //                 content: [{ type: "text" as const, text: entry }]
-        //             };
-        //         }
+        while (this.pendingMessages.length != 0) {
+            this.message.push(this.pendingMessages.pop())
+            while (1) {
+                const input = this.message.map((entry) => {
+                    if (typeof entry === "string") {
+                        return {
+                            type: "user_input" as const,
+                            content: [{ type: "text" as const, text: entry }]
+                        };
+                    }
 
-        //         if (entry && typeof entry === "object" && "contents" in entry) {
-        //             const text = typeof entry.contents === "string"
-        //                 ? entry.contents
-        //                 : JSON.stringify(entry.contents);
+                    if (entry && typeof entry === "object" && "contents" in entry) {
+                        const text = typeof entry.contents === "string"
+                            ? entry.contents
+                            : JSON.stringify(entry.contents);
 
-        //             return {
-        //                 type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
-        //                 content: [{ type: "text" as const, text }]
-        //             };
-        //         }
+                        return {
+                            type: entry.role === "assistant" ? "model_output" as const : "user_input" as const,
+                            content: [{ type: "text" as const, text }]
+                        };
+                    }
 
-        //         return entry;
-        //     });
+                    return entry;
+                });
 
-        //     const interaction:GoogleGenAIInteraction = await ai.interactions.create({
-        //     model: "gemini-3.6-flash",
-        //     input,
-        //     tools: tools
-        // });
-        // console.log(interaction)
+                const interaction: GoogleGenAIInteraction = await ai.interactions.create({
+                    model: "gemini-3.6-flash",
+                    input,
+                    system_instruction: projectInstruction,
+                    tools: tools
+                });
 
-        // this.message.push(...interaction.steps)
+                if (interaction.output_text) {
+                    console.log(interaction.output_text)
+                }
 
-        // const fcStep = interaction.steps.filter(s => s.type === "function_call");
+                this.message.push(...interaction.steps)
 
-        // if (fcStep.length == 0) {
-        //     process.stdout.write(String(interaction.output_text));
-        //     break;
-        // }
+                const steps = interaction.steps ?? []
+                const fcStep = steps.filter(s => s.type === "function_call");
 
-        // for (const step of fcStep as any[]) {
-        //     let result = [];
+                if (fcStep.length == 0) {
+                    if (interaction.output_text) {
+                        process.stdout.write(interaction.output_text);
+                    }
+                    break;
+                }
 
-        //     //git it access to weather tool.
-        //     if (step.name == "get_current_weather") {
-        //         const res = ExecuteWeatherTool(step.arguments.location)
-        //         result.push(res)
-        //     }
+                for (const step of fcStep as any[]) {
+                    let result = [];
 
-        //     //git it access to bash terminal.
-        //     if (step.name == "bash"){
-        //         const res = await bashExecute(step.arguments.command,repoPath)
-        //     }
-        //     else {
-        //         result.push({ error: `Unknown tool: ${step.name}` })
-        //     }
+                    console.log("steps", step)
+                    if (step.name == "bash") {
+                        const res = await bashExecute(step.arguments.command, this.repo)
+                        result.push(res)
+                    }
+                    else {
+                        result.push({ error: `Unknown tool: ${step.name}` })
+                    }
 
-        //     this.message.push({
-        //         type: 'function_result',
-        //         name: step.name,
-        //         call_id: step.id,
-        //         result: [{ type: 'text', text: JSON.stringify(result) }]
-        //     })
-        // }
-        // }
-        // }
-
-        // const path = process.cwd().concat('/React-TodoList');
-        // console.log("path", path)
+                    this.message.push({
+                        type: 'function_result',
+                        name: step.name,
+                        call_id: step.id,
+                        result: [{ type: 'text', text: JSON.stringify(result) }]
+                    })
+                }
+            }
+        }
 
         try {
             const project = await prisma.project.findUnique({
@@ -216,13 +208,13 @@ export class Agent {
                     id: this.projectId
                 }
             })
-            console.log("Project",project)
+
             const sandbox = await Sandbox.connect(project?.activeSandboxId!);
             this.sandbox = sandbox
             const host = this.sandbox.getHost(3000)
             this.url = `https://${host}`
 
-            console.log("url:", this.url);
+            // console.log("url:", this.url);
 
             const files = readDirectoryFiles(this.repo);
             await this.sandbox.files.write(files);
@@ -233,15 +225,16 @@ export class Agent {
                 background: true,
                 timeoutMs: 0,
             });
-        } catch (error: any) {
-            console.log('error', error.message)
+        } catch (error) {
+            console.error("Failed to prepare or start sandbox:", error)
+            throw error
         }
 
-        console.log("com3mand run success")
+
         await prisma.project.update({
-            where:{
-                id:this.projectId
-            },data:{
+            where: {
+                id: this.projectId
+            }, data: {
                 activeSandboxId: null
             }
         })

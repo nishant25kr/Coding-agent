@@ -47,9 +47,18 @@ export const Chat = () => {
     }
 
     useEffect(() => {
-        console.log("checking token")
-        const token = localStorage.getItem("token")
-        if (!token) navigate("/signin")
+
+        (async()=> {
+            console.log("checking token")
+            const token = localStorage.getItem("token")
+            if (!token) navigate("/signin")
+                //  const token = localStorage.getItem("token")
+            const projectResponse = await axios.get<{ user: { projects: Project[] } }>(
+                `${BACKEND_URL}/user/details`,
+                { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+            )
+            setProjects(projectResponse.data.user.projects)
+        })()
     }, [navigate])
 
     const handleSubmit = async (event?: FormEvent) => {
@@ -104,47 +113,96 @@ export const Chat = () => {
         }
     }
 
-    useEffect(() => {
+    // useEffect(() => {
 
-        console.log("inside the useeffect", id)
-        if (initialPrompt && !started.current) {
-            started.current = true
-            void handleSubmit()
+    //     console.log("inside the useeffect", id)
+    //     if (initialPrompt && !started.current) {
+    //         started.current = true
+    //         void handleSubmit()
+    //     }
+    //     if (id) {
+    //         setProjectId(id)
+    //     }
+    //     (async () => {
+    //         try {
+    //             const token = localStorage.getItem("token")
+    //             const projectResponse = await axios.get<{ user: { projects: Project[] } }>(
+    //                 `${BACKEND_URL}/user/details`,
+    //                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    //             )
+    //             setProjects(projectResponse.data.user.projects)
+
+    //             if (!id) return
+
+    //             const messageResponse = await axios.get<{ messages: ChatMessage[] }>(
+    //                 `${BACKEND_URL}/user/projects/${id}/messages`,
+    //                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    //             )
+    //             setMessages(messageResponse.data.messages)
+
+    //             const response = await axios.post<ChatResponse>(
+    //                 `${BACKEND_URL}/chat/prompt`,
+    //                 { id: id ?? (projectId || null), prompt: null },
+    //                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    //             )
+    //             const nextUrl = response.data.data?.url
+
+    //             setUrl(nextUrl!)
+
+    //         } catch (error) {
+    //             console.error("Failed to load projects", error)
+    //         }
+    //     })()
+    // }, [id])
+
+    async function handleFetchProjectDetails(projectId: string) {
+        // id = projectId
+        try {
+            // if (!id) return
+            console.log('helo there')
+            const token = localStorage.getItem("token")
+            const messageResponse = await axios.get<{ messages: ChatMessage[] }>(
+                `${BACKEND_URL}/user/projects/${projectId}/messages`,
+                { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+            )
+            setMessages(messageResponse.data.messages)
+
+            const response = await axios.post<ChatResponse>(
+                `${BACKEND_URL}/chat/prompt`,
+                { id: (projectId || null), prompt: null },
+                { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+            )
+            const nextUrl = response.data.data?.url
+
+            setUrl(nextUrl!)
+
+        } catch (error) {
+            console.error("Failed to load projects", error)
         }
-        if (id) {
-            setProjectId(id)
-        }
-        (async () => {
-            try {
-                const token = localStorage.getItem("token")
-                const projectResponse = await axios.get<{ user: { projects: Project[] } }>(
-                    `${BACKEND_URL}/user/details`,
-                    { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-                )
-                setProjects(projectResponse.data.user.projects)
+    }
 
-                if (!id) return
+    async function handleDelete(projectId: string) {
+        try {
+            const token = localStorage.getItem("token")
+            const res = await axios.delete(`${BACKEND_URL}/user/project/${projectId}`,
+                {
+                    headers: token ? { Authorization: `Bearer ${token}` } : undefined
+                }
+            )
+            console.log(res)
 
-                const messageResponse = await axios.get<{ messages: ChatMessage[] }>(
-                    `${BACKEND_URL}/user/projects/${id}/messages`,
-                    { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-                )
-                setMessages(messageResponse.data.messages)
 
-                const response = await axios.post<ChatResponse>(
-                    `${BACKEND_URL}/chat/prompt`,
-                    { id: id ?? (projectId || null), prompt: null },
-                    { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-                )
-                const nextUrl = response.data.data?.url
-
-                setUrl(nextUrl!)
-
-            } catch (error) {
-                console.error("Failed to load projects", error)
+            if (res.status === 200) {
+                const updatedprojects = projects.filter(item => item.id !== projectId)
+                setProjects(updatedprojects)
+                return;
             }
-        })()
-    }, [id])
+
+
+        } catch (error: any) {
+            console.log('err', error.message)
+        }
+    }
 
     const messageText = (message: ChatMessage) => {
         if (typeof message.contents === "string") return message.contents
@@ -174,6 +232,8 @@ export const Chat = () => {
                     <SideBar
                         projects={projects}
                         clearMessage={clearMessage as unknown as void}
+                        handleDelete={handleDelete as unknown as void}
+                        handleFetchProjectDetails = {handleFetchProjectDetails as unknown as void}
                     />
                     <div className="flex min-w-0 flex-1 flex-col">
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
@@ -215,7 +275,7 @@ export const Chat = () => {
                                     placeholder="Describe a change..."
                                     className="min-h-[52px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-5 outline-none placeholder:text-[#a1a1aa]"
                                 />
-                                <button type="submit" disabled={!description.trim() || status === "Preparing"}
+                                <button type="submit"
                                     aria-label="Send prompt"
                                     className="gbtn flex size-10 shrink-0 items-center justify-center rounded-[9px] text-white disabled:opacity-40">
                                     <svg viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]" aria-hidden="true">

@@ -26,7 +26,6 @@ export const prompt = async (req: Request, res: Response) => {
                     ownerId: userId,
                 }
             })
-
         }   
 
         if(req.body.prompt){

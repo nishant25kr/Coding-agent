@@ -6,6 +6,7 @@ export const route = Router()
 
 route.use('/user',userroute)
 route.use('/chat',chatRoute)
+
 route.use('/health',(req,res)=>{
     res.status(200).json({message:"ok"})
 })

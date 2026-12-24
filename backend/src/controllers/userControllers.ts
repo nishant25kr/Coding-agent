@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { SignInSchema, SignUpSchema } from '../types'
+import { DeleteProjectSchema, SignInSchema, SignUpSchema } from '../types'
 import { prisma } from '@repo/database'
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
@@ -10,98 +10,98 @@ import { GoogleSignInSchema } from "../types"
 
 const googleClient = new OAuth2Client()
 
-export const SignUp = async(req: Request, res: Response) => {
+export const SignUp = async (req: Request, res: Response) => {
     const parsedData = SignUpSchema.safeParse(req.body)
 
-    if(!parsedData.success){
+    if (!parsedData.success) {
         console.log("heool")
         return res.status(411).json({
-            message:'Validation failed'
+            message: 'Validation failed'
         })
     }
 
     try {
         const existUser = await prisma.user.findUnique({
-            where:{
+            where: {
                 username: parsedData.data.username
             }
         })
 
-        if(existUser){
+        if (existUser) {
             return res.status(409).json({
-                message:"User already exist"
+                message: "User already exist"
             })
         }
 
         const PlainPassword = parsedData.data?.password
         const encryptedPassword = await bcrypt.hash(PlainPassword, SALT_BCRYPT)
         const user = await prisma.user.create({
-            data:{
+            data: {
                 username: parsedData.data.username,
                 password: encryptedPassword
             },
-            select:{
+            select: {
                 id: true,
                 username: true
             }
         })
 
         res.status(200).json({
-            message:"User created successfully",
+            message: "User created successfully",
             user: user
         })
     } catch (error: any) {
         console.log(error.message)
         return res.status(411).json({
-            message:"Failed to create user profile"
+            message: "Failed to create user profile"
         })
     }
 
 }
 
-export const SignIn = async(req: Request, res:Response) => {
+export const SignIn = async (req: Request, res: Response) => {
     const parsedData = SignInSchema.safeParse(req.body)
 
-    if(!parsedData.success){
+    if (!parsedData.success) {
         return res.status(411).json({
-            message:'Validation failed'
+            message: 'Validation failed'
         })
     }
 
     try {
         const user = await prisma.user.findUnique({
-            where:{
+            where: {
                 username: parsedData.data.username
             }
         })
 
-        if(!user){
+        if (!user) {
             return res.status(409).json({
-                message:"Invalid username"
+                message: "Invalid username"
             })
         }
 
-        if(!await bcrypt.compare(parsedData.data.password,user.password)){
+        if (!await bcrypt.compare(parsedData.data.password, user.password)) {
             return res.status(401).json({
-                message:"Unauthorized"
+                message: "Unauthorized"
             })
         }
 
-        const token = jwt.sign({id:user.id},JWT_SECERET)
+        const token = jwt.sign({ id: user.id }, JWT_SECERET)
 
         res.status(200).json({
-            message:"User signIn successfully",
+            message: "User signIn successfully",
             token: token
         })
     } catch (error) {
         return res.status(411).json({
-            message:"Failed to create user profile"
+            message: "Failed to create user profile"
         })
     }
 
 }
 
-export const GoogleSignIn = async(req: Request, res: Response) => {
+export const GoogleSignIn = async (req: Request, res: Response) => {
     console.log(req.body)
     const parsedData = GoogleSignInSchema.safeParse(req.body)
 
@@ -166,12 +166,12 @@ export const GoogleSignIn = async(req: Request, res: Response) => {
     }
 }
 
-export const GetDetails = async(req:Request,res:Response) => {
+export const GetDetails = async (req: Request, res: Response) => {
     try {
         const userId = (req as any).user.id
 
         const user = await prisma.user.findUnique({
-            where:{
+            where: {
                 id: userId
             },
             select: {
@@ -227,4 +227,48 @@ export const GetMessages = async (req: Request, res: Response) => {
         console.error("Failed to get project messages", error)
         return res.status(500).json({ message: "Failed to get project messages" })
     }
+}
+
+export const DeleteProject = async (req: Request, res: Response) => {
+
+    const parsedData = DeleteProjectSchema.safeParse(req.params)
+
+    if (!parsedData.success) {
+        return res.status(409).json({ message: "Validation failed" })
+    }
+
+    try {
+        const project = await prisma.project.findUnique({
+            where: {
+                id: parsedData.data.projectId
+            }
+        })
+
+        if (!project) {
+            return res.status(411).json({
+                message: "Project not available"
+            })
+        }
+
+        if (project.ownerId !== (req as any).user.id) {
+            return res.status(411).json({
+                message: 'Unauthorized request'
+            })
+        }
+
+        await prisma.project.delete({
+            where: {
+                id: parsedData.data.projectId
+            }
+        })
+
+        return res.status(200).json({
+            message: "successfully delted"
+        })
+    } catch (error: any) {
+        return res.status(409).json({
+            message: "Internal sever error"
+        })
+    }
+
 }
