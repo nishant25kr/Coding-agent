@@ -33,7 +33,7 @@ export const Chat = () => {
     const navigate = useNavigate()
     const initialPrompt = (location.state as { prompt?: string } | null)?.prompt ?? ""
     const [description, setDescription] = useState(initialPrompt)
-    const [url, setUrl] = useState("")
+    const [url, setUrl] = useState<string | null>(null)
     const [status, setStatus] = useState(initialPrompt ? "Ready" : "Waiting")
     const [error, setError] = useState("")
     const started = useRef(false)
@@ -68,7 +68,6 @@ export const Chat = () => {
         if (!prompt) return
 
         setError("")
-        setUrl("")
         setStatus("Preparing")
         try {
             const token = localStorage.getItem("token")
@@ -113,52 +112,8 @@ export const Chat = () => {
         }
     }
 
-    // useEffect(() => {
-
-    //     console.log("inside the useeffect", id)
-    //     if (initialPrompt && !started.current) {
-    //         started.current = true
-    //         void handleSubmit()
-    //     }
-    //     if (id) {
-    //         setProjectId(id)
-    //     }
-    //     (async () => {
-    //         try {
-    //             const token = localStorage.getItem("token")
-    //             const projectResponse = await axios.get<{ user: { projects: Project[] } }>(
-    //                 `${BACKEND_URL}/user/details`,
-    //                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-    //             )
-    //             setProjects(projectResponse.data.user.projects)
-
-    //             if (!id) return
-
-    //             const messageResponse = await axios.get<{ messages: ChatMessage[] }>(
-    //                 `${BACKEND_URL}/user/projects/${id}/messages`,
-    //                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-    //             )
-    //             setMessages(messageResponse.data.messages)
-
-    //             const response = await axios.post<ChatResponse>(
-    //                 `${BACKEND_URL}/chat/prompt`,
-    //                 { id: id ?? (projectId || null), prompt: null },
-    //                 { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-    //             )
-    //             const nextUrl = response.data.data?.url
-
-    //             setUrl(nextUrl!)
-
-    //         } catch (error) {
-    //             console.error("Failed to load projects", error)
-    //         }
-    //     })()
-    // }, [id])
-
     async function handleFetchProjectDetails(projectId: string) {
-        // id = projectId
         try {
-            // if (!id) return
             console.log('helo there')
             const token = localStorage.getItem("token")
             const messageResponse = await axios.get<{ messages: ChatMessage[] }>(

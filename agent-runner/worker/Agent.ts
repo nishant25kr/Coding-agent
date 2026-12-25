@@ -57,7 +57,7 @@ export class Agent {
     async agentLoop() {
         const projectInstruction = `${SYSTEM_PROMPT}
         ## Current project
-        - Build or modify only a React frontend in ${this.repo}. If no project exists, create it in this folder.
+        - Build or modify only a React frontend in ${this.repo}. If no project exists, create it in ${this.repo} folder.
         - Use paths relative to this folder. Do not create or change files outside this folder.
         - Ensure package.json has a start script that runs the app on port 3000 and binds to 0.0.0.0.
         - Do not run npm i or npm start. After generation, the worker copies the project into the E2B sandbox, runs npm i, and starts it with npm start.`
@@ -128,7 +128,6 @@ export class Agent {
                     result: [{ type: 'text', text: JSON.stringify(result) }]
                 })
             }
-            break;
 
         }
 
@@ -217,14 +216,45 @@ export class Agent {
             // console.log("url:", this.url);
 
             const files = readDirectoryFiles(this.repo);
+            const packageFile = files.find(file => file.path.endsWith("/package.json"));
+            if (!packageFile) {
+                throw new Error("Cannot start the preview: package.json was not generated.");
+            }
+
+            const packageJson = JSON.parse(packageFile.data.toString()) as {
+                scripts?: Record<string, string>;
+                dependencies?: Record<string, string>;
+                devDependencies?: Record<string, string>;
+            };
+            const scripts = packageJson.scripts ?? {};
+            const hasVite = Boolean(
+                packageJson.dependencies?.vite
+                || packageJson.devDependencies?.vite
+                || scripts.dev?.includes("vite")
+            );
+
+            if (!scripts.start && hasVite) {
+                packageJson.scripts = {
+                    ...scripts,
+                    start: "vite --host 0.0.0.0 --port 3000"
+                };
+                packageFile.data = Buffer.from(JSON.stringify(packageJson, null, 2));
+            } else if (!scripts.start) {
+                throw new Error("Cannot start the preview: package.json must define a start script.");
+            }
+
             await this.sandbox.files.write(files);
 
             await this.sandbox.commands.run('npm i');
 
-            await this.sandbox.commands.run('npm start', {
+            await this.sandbox.commands.run('npm start > /tmp/lovable-app.log 2>&1', {
                 background: true,
                 timeoutMs: 0,
             });
+            await this.sandbox.commands.run(
+                'for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/ >/dev/null && exit 0; sleep 1; done; echo "App did not respond on port 3000. Startup log:" >&2; cat /tmp/lovable-app.log >&2; exit 1',
+                { timeoutMs: 35_000 }
+            );
         } catch (error) {
             console.error("Failed to prepare or start sandbox:", error)
             throw error
